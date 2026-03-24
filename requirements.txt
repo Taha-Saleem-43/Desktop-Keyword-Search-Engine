@@ -1,0 +1,6 @@
+# Desktop Search Engine - Requirements
+# Core engine uses Python standard library only (no installs needed)
+# Optional packages below:
+
+nltk>=3.8.1        # only needed for --stemming flag
+tqdm>=4.66.1       # optional progress bars

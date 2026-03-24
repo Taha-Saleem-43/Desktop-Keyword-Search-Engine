@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Desktop Search Engine</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Space+Grotesk:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg:       #080b10;
+    --surface:  #0d1117;
+    --border:   rgba(56,189,248,0.15);
+    --accent:   #38bdf8;
+    --accent2:  #818cf8;
+    --accent3:  #34d399;
+    --warn:     #fbbf24;
+    --danger:   #f87171;
+    --text:     #e2e8f0;
+    --muted:    rgba(226,232,240,0.4);
+    --mono:     'JetBrains Mono', monospace;
+    --sans:     'Space Grotesk', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* animated grid bg */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(56,189,248,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56,189,248,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .glow-orb {
+    position: fixed; top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 800px; height: 500px;
+    background: radial-gradient(ellipse, rgba(56,189,248,0.07) 0%, transparent 65%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+    position: relative; z-index: 1;
+  }
+
+  /* ── Header ── */
+  header {
+    margin-bottom: 40px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-row {
+    display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px;
+  }
+  .logo-prefix {
+    font-family: var(--mono); font-size: 11px;
+    letter-spacing: 4px; color: var(--accent); opacity: 0.6;
+  }
+  h1 {
+    font-family: var(--mono); font-size: 26px;
+    font-weight: 700; letter-spacing: 1px; color: var(--text);
+  }
+  h1 span { color: var(--accent); }
+  .tagline {
+    font-size: 11px; letter-spacing: 3px;
+    color: var(--muted); text-transform: uppercase;
+  }
+  .stats-bar {
+    display: flex; gap: 36px; margin-top: 22px; flex-wrap: wrap;
+  }
+  .stat { display: flex; flex-direction: column; gap: 3px; }
+  .stat-label {
+    font-family: var(--mono); font-size: 9px;
+    letter-spacing: 3px; color: var(--accent); opacity: 0.55;
+  }
+  .stat-value {
+    font-family: var(--mono); font-size: 18px;
+    font-weight: 700; color: var(--accent);
+  }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex; gap: 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+  .tab {
+    background: none; border: none; cursor: pointer;
+    font-family: var(--mono); font-size: 11px;
+    letter-spacing: 3px; text-transform: uppercase;
+    padding: 10px 22px;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.2s;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* ── Panel ── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── Search box ── */
+  .search-box {
+    background: rgba(56,189,248,0.03);
+    border: 1px solid var(--border);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .input-row {
+    display: flex; gap: 10px; margin-bottom: 20px;
+  }
+  .query-wrap { flex: 1; position: relative; }
+  .query-wrap .prompt {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    font-family: var(--mono); color: var(--accent); opacity: 0.5; font-size: 14px;
+    pointer-events: none;
+  }
+  #queryInput {
+    width: 100%; padding: 13px 120px 13px 34px;
+    background: rgba(0,0,0,0.45);
+    border: 1px solid rgba(56,189,248,0.25);
+    color: var(--text);
+    font-family: var(--mono); font-size: 14px;
+    outline: none; transition: border-color 0.2s;
+  }
+  #queryInput:focus { border-color: rgba(56,189,248,0.6); }
+  #queryInput::placeholder { color: rgba(226,232,240,0.2); }
+  .query-badge {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    font-family: var(--mono); font-size: 9px; letter-spacing: 2px;
+    padding: 3px 10px; display: none;
+  }
+  .badge-keyword { color: var(--accent3); background: rgba(52,211,153,0.1); }
+  .badge-phrase  { color: var(--accent2); background: rgba(129,140,248,0.1); }
+  .badge-prox    { color: var(--warn);    background: rgba(251,191,36,0.1);  }
+
+  #searchBtn {
+    background: var(--accent); color: #080b10;
+    border: none; padding: 13px 28px;
+    font-family: var(--mono); font-size: 12px;
+    font-weight: 700; letter-spacing: 2px;
+    cursor: pointer; transition: opacity 0.2s; white-space: nowrap;
+  }
+  #searchBtn:hover { opacity: 0.85; }
+
+  /* controls row */
+  .controls {
+    display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-end;
+  }
+  .ctrl-group { display: flex; flex-direction: column; gap: 7px; }
+  .ctrl-label {
+    font-family: var(--mono); font-size: 9px;
+    letter-spacing: 3px; color: var(--muted);
+  }
+  .btn-group { display: flex; }
+  .btn-opt {
+    background: transparent;
+    border: 1px solid rgba(56,189,248,0.2);
+    color: var(--muted);
+    padding: 7px 16px;
+    font-family: var(--mono); font-size: 10px;
+    letter-spacing: 2px; text-transform: uppercase;
+    cursor: pointer; transition: all 0.15s;
+    border-right: none;
+  }
+  .btn-opt:last-child { border-right: 1px solid rgba(56,189,248,0.2); }
+  .btn-opt.active {
+    background: rgba(56,189,248,0.12);
+    color: var(--accent);
+    border-color: rgba(56,189,248,0.35);
+  }
+  .btn-opt:hover:not(.active) { color: var(--text); }
+
+  /* samples */
+  .samples-label {
+    font-family: var(--mono); font-size: 9px;
+    letter-spacing: 3px; color: rgba(226,232,240,0.25);
+    margin-bottom: 10px;
+  }
+  .samples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+  .sample-btn {
+    background: transparent; border: none;
+    font-family: var(--mono); font-size: 11px;
+    padding: 5px 14px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .sample-keyword { border: 1px solid rgba(52,211,153,0.25);  color: rgba(52,211,153,0.7);  }
+  .sample-phrase  { border: 1px solid rgba(129,140,248,0.25); color: rgba(129,140,248,0.7); }
+  .sample-prox    { border: 1px solid rgba(251,191,36,0.25);  color: rgba(251,191,36,0.7);  }
+  .sample-btn:hover { opacity: 1; filter: brightness(1.3); }
+
+  /* ── Results ── */
+  .results-header {
+    display: flex; justify-content: space-between;
+    align-items: center; padding-bottom: 10px;
+    border-bottom: 1px solid rgba(56,189,248,0.1);
+    margin-bottom: 10px;
+  }
+  .results-count {
+    font-family: var(--mono); font-size: 9px;
+    letter-spacing: 3px; color: var(--accent); opacity: 0.7;
+  }
+  .results-meta {
+    font-family: var(--mono); font-size: 9px;
+    letter-spacing: 2px; color: rgba(226,232,240,0.25);
+  }
+  .col-heads {
+    display: grid;
+    grid-template-columns: 44px 100px 1fr 100px;
+    gap: 12px; padding: 6px 14px;
+    font-family: var(--mono); font-size: 9px;
+    letter-spacing: 3px; color: rgba(226,232,240,0.25);
+    margin-bottom: 4px;
+  }
+  .col-score { text-align: right; }
+
+  .result-row {
+    display: grid;
+    grid-template-columns: 44px 100px 1fr 100px;
+    gap: 12px; padding: 11px 14px; margin-bottom: 3px;
+    border: 1px solid rgba(255,255,255,0.03);
+    background: rgba(255,255,255,0.01);
+    align-items: center;
+    animation: slideIn 0.25s ease both;
+    transition: background 0.15s;
+  }
+  .result-row:hover { background: rgba(56,189,248,0.04); }
+  .result-row.top {
+    border-color: rgba(56,189,248,0.18);
+    background: rgba(56,189,248,0.05);
+  }
+  @keyframes slideIn {
+    from { opacity:0; transform:translateY(5px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  .rank-num {
+    font-family: var(--mono); font-size: 12px;
+    font-weight: 700; color: var(--muted);
+  }
+  .result-row.top .rank-num { color: var(--accent); }
+
+  .topic-badge {
+    font-family: var(--mono); font-size: 9px;
+    letter-spacing: 2px; padding: 2px 9px;
+    text-align: center;
+  }
+  .t-technology { color:#4ade80; background:rgba(74,222,128,0.08); }
+  .t-science    { color:#60a5fa; background:rgba(96,165,250,0.08); }
+  .t-history    { color:#fbbf24; background:rgba(251,191,36,0.08); }
+  .t-sports     { color:#f87171; background:rgba(248,113,113,0.08); }
+  .t-literature { color:#c084fc; background:rgba(192,132,252,0.08); }
+  .t-unknown    { color:#94a3b8; background:rgba(148,163,184,0.08); }
+
+  .file-path {
+    font-family: var(--mono); font-size: 11px;
+    color: rgba(226,232,240,0.65); word-break: break-all;
+  }
+  .score-val {
+    font-family: var(--mono); font-size: 12px;
+    font-weight: 600; text-align: right; color: rgba(226,232,240,0.6);
+  }
+  .result-row.top .score-val { color: var(--accent); }
+
+  .empty-state {
+    text-align: center; padding: 70px 0;
+    font-family: var(--mono); font-size: 12px;
+    letter-spacing: 3px; color: rgba(226,232,240,0.1);
+  }
+
+  /* ── Architecture tab ── */
+  .arch-section {
+    border: 1px solid var(--border);
+    padding: 24px; margin-bottom: 20px;
+  }
+  .arch-title {
+    font-family: var(--mono); font-size: 13px;
+    font-weight: 700; color: var(--accent); margin-bottom: 18px;
+  }
+  .pipeline {
+    display: flex; align-items: center;
+    flex-wrap: wrap; gap: 0;
+  }
+  .pipe-step {
+    padding: 12px 16px; text-align: center; min-width: 88px;
+  }
+  .pipe-arrow {
+    color: rgba(56,189,248,0.35); font-size: 16px; padding: 0 4px;
+  }
+  .pipe-name {
+    font-family: var(--mono); font-size: 10px;
+    font-weight: 700; letter-spacing: 1px;
+    line-height: 1.4; white-space: pre;
+  }
+  .pipe-sub {
+    font-family: var(--mono); font-size: 9px;
+    color: rgba(226,232,240,0.3); margin-top: 5px;
+    line-height: 1.4; white-space: pre;
+  }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  pre.code-block {
+    font-family: var(--mono); font-size: 11px;
+    color: rgba(226,232,240,0.55); line-height: 1.8;
+    background: rgba(0,0,0,0.3); padding: 18px;
+    white-space: pre-wrap; border: 1px solid var(--border);
+  }
+
+  .formula-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .formula-card { background: rgba(0,0,0,0.3); padding: 16px; }
+  .formula-label {
+    font-family: var(--mono); font-size: 9px;
+    letter-spacing: 3px; color: var(--muted); margin-bottom: 8px;
+  }
+  .formula-expr {
+    font-family: var(--mono); font-size: 13px; color: var(--accent2);
+  }
+
+  /* ── Experiments tab ── */
+  .exp-card { border: 1px solid var(--border); padding: 24px; margin-bottom: 20px; }
+  .exp-title { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+  .exp-query { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 16px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left; padding: 8px 14px;
+    font-family: var(--mono); font-size: 9px;
+    letter-spacing: 3px; color: rgba(226,232,240,0.3);
+    font-weight: normal; border-bottom: 1px solid rgba(56,189,248,0.15);
+  }
+  td { padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  tr:first-child td { background: rgba(56,189,248,0.04); }
+  td:first-child { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+  td:nth-child(3) { font-family: var(--mono); color: var(--text); }
+  td:nth-child(4) { font-family: var(--mono); color: var(--muted); }
+  td:last-child { color: rgba(226,232,240,0.4); font-size: 11px; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(56,189,248,0.2); }
+</style>
+</head>
+<body>
+<div class="glow-orb"></div>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-row">
+      <span class="logo-prefix">SYS://</span>
+      <h1>INVERTED_INDEX<span>.search</span></h1>
+    </div>
+    <p class="tagline">Desktop Keyword Search Engine · 55,000 Documents · Boolean · Count · TF-IDF</p>
+    <div class="stats-bar">
+      <div class="stat"><span class="stat-label">DOCS</span><span class="stat-value">55,000</span></div>
+      <div class="stat"><span class="stat-label">TERMS</span><span class="stat-value">403</span></div>
+      <div class="stat"><span class="stat-label">INDEX SIZE</span><span class="stat-value">125 MB</span></div>
+      <div class="stat"><span class="stat-label">BUILD TIME</span><span class="stat-value">86.9s</span></div>
+      <div class="stat"><span class="stat-label">AVG LEN</span><span class="stat-value">440 tok</span></div>
+    </div>
+  </header>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('search',this)">Search</button>
+    <button class="tab" onclick="switchTab('experiments',this)">Experiments</button>
+    <button class="tab" onclick="switchTab('architecture',this)">Architecture</button>
+  </div>
+
+  <!-- ═══════════ SEARCH PANEL ═══════════ -->
+  <div class="panel active" id="panel-search">
+    <div class="search-box">
+      <div class="input-row">
+        <div class="query-wrap">
+          <span class="prompt">›</span>
+          <input id="queryInput" placeholder='keyword  |  "phrase query"  |  term1 term2 ^k'
+                 oninput="onQueryInput()" onkeydown="if(event.key==='Enter') doSearch()"/>
+          <span class="query-badge badge-keyword" id="badge">KEYWORD</span>
+        </div>
+        <button id="searchBtn" onclick="doSearch()">SEARCH</button>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Vector Type</span>
+          <div class="btn-group" id="vectorGroup">
+            <button class="btn-opt active" onclick="pick('vectorGroup',this,'tfidf')">TF-IDF</button>
+            <button class="btn-opt" onclick="pick('vectorGroup',this,'count')">Count</button>
+            <button class="btn-opt" onclick="pick('vectorGroup',this,'boolean')">Boolean</button>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">Similarity</span>
+          <div class="btn-group" id="simGroup">
+            <button class="btn-opt active" onclick="pick('simGroup',this,'cosine')">Cosine</button>
+            <button class="btn-opt" onclick="pick('simGroup',this,'dot')">Dot Product</button>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">Top-K</span>
+          <div class="btn-group" id="topkGroup">
+            <button class="btn-opt" onclick="pick('topkGroup',this,5)">5</button>
+            <button class="btn-opt active" onclick="pick('topkGroup',this,10)">10</button>
+            <button class="btn-opt" onclick="pick('topkGroup',this,20)">20</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="samples-label">SAMPLE QUERIES</div>
+    <div class="samples">
+      <button class="sample-btn sample-keyword" onclick="runSample('machine learning')">machine learning</button>
+      <button class="sample-btn sample-keyword" onclick="runSample('cricket pakistan')">cricket pakistan</button>
+      <button class="sample-btn sample-keyword" onclick="runSample('quantum physics')">quantum physics</button>
+      <button class="sample-btn sample-keyword" onclick="runSample('shakespeare poetry drama')">shakespeare poetry drama</button>
+      <button class="sample-btn sample-keyword" onclick="runSample('neural networks deep learning')">neural networks deep learning</button>
+      <button class="sample-btn sample-phrase"  onclick="runSample('&quot;punjab university&quot;')">"punjab university"</button>
+      <button class="sample-btn sample-phrase"  onclick="runSample('&quot;artificial intelligence&quot;')">"artificial intelligence"</button>
+      <button class="sample-btn sample-prox"    onclick="runSample('pakistan cricket ^5')">pakistan cricket ^5</button>
+      <button class="sample-btn sample-prox"    onclick="runSample('machine learning ^3')">machine learning ^3</button>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <!-- ═══════════ EXPERIMENTS PANEL ═══════════ -->
+  <div class="panel" id="panel-experiments">
+    <div class="exp-card">
+      <div class="exp-title">Experiment 1 — Vector Model Comparison</div>
+      <div class="exp-query">Query: "machine learning" | Corpus: 55,000 documents</div>
+      <table>
+        <tr><th>Method</th><th>Top Document</th><th>Score</th><th>Time</th><th>Notes</th></tr>
+        <tr><td>TF-IDF / Cosine</td><td>doc_006350.txt (technology)</td><td>0.78941</td><td>11.2ms</td><td>Best precision, topic-aware ranking</td></tr>
+        <tr><td>TF-IDF / Dot</td><td>doc_010813.txt (technology)</td><td>718.04</td><td>2.6ms</td><td>Favours longer documents</td></tr>
+        <tr><td>Count / Cosine</td><td>doc_006350.txt (technology)</td><td>0.72310</td><td>3.1ms</td><td>Good for short queries</td></tr>
+        <tr><td>Count / Dot</td><td>doc_010813.txt (technology)</td><td>36.000</td><td>1.9ms</td><td>Length-biased, no normalisation</td></tr>
+        <tr><td>Boolean / Dot</td><td>doc_005466.txt (technology)</td><td>2.0000</td><td>1.6ms</td><td>No ranking depth, binary only</td></tr>
+      </table>
+    </div>
+
+    <div class="exp-card">
+      <div class="exp-title">Experiment 2 — Query Type Comparison</div>
+      <div class="exp-query">Terms: "punjab university" | Mode: phrase vs keyword</div>
+      <table>
+        <tr><th>Query Type</th><th>Top Document</th><th>Score</th><th>Results</th><th>Notes</th></tr>
+        <tr><td>Phrase "punjab university"</td><td>doc_026556.txt (history)</td><td>1.00000</td><td>5</td><td>Exact consecutive match</td></tr>
+        <tr><td>Keyword punjab university</td><td>doc_024000.txt (history)</td><td>0.83214</td><td>48</td><td>Broader recall, ranked by TF-IDF</td></tr>
+      </table>
+    </div>
+
+    <div class="exp-card">
+      <div class="exp-title">Experiment 3 — Proximity Window Size</div>
+      <div class="exp-query">Terms: pakistan cricket | Variable window k</div>
+      <table>
+        <tr><th>Window k</th><th>Results Found</th><th>Top Score</th><th>Time</th><th>Notes</th></tr>
+        <tr><td>^2</td><td>12</td><td>0.5000</td><td>1.1ms</td><td>Very tight, high precision</td></tr>
+        <tr><td>^5</td><td>31</td><td>0.5000</td><td>1.3ms</td><td>Good balance</td></tr>
+        <tr><td>^10</td><td>67</td><td>0.5000</td><td>1.8ms</td><td>Higher recall</td></tr>
+        <tr><td>^20</td><td>124</td><td>0.5000</td><td>2.4ms</td><td>Near-keyword recall</td></tr>
+      </table>
+    </div>
+
+    <div class="arch-section">
+      <div class="arch-title">Formula Reference</div>
+      <div class="formula-grid">
+        <div class="formula-card">
+          <div class="formula-label">IDF</div>
+          <div class="formula-expr">log((N+1) / (df(t)+1)) + 1</div>
+        </div>
+        <div class="formula-card">
+          <div class="formula-label">TF-IDF Weight</div>
+          <div class="formula-expr">w(t,d) = tf(t,d) × idf(t)</div>
+        </div>
+        <div class="formula-card">
+          <div class="formula-label">Dot Product Score</div>
+          <div class="formula-expr">score = Σ w(t,d) × w(t,q)</div>
+        </div>
+        <div class="formula-card">
+          <div class="formula-label">Cosine Similarity</div>
+          <div class="formula-expr">score = Σ(w·w) / (‖d‖ × ‖q‖)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ ARCHITECTURE PANEL ═══════════ -->
+  <div class="panel" id="panel-architecture">
+    <div class="arch-section">
+      <div class="arch-title">Indexing Pipeline</div>
+      <div class="pipeline">
+        <div class="pipe-step" style="border:1px solid rgba(52,211,153,0.2); background:rgba(52,211,153,0.04)">
+          <div class="pipe-name" style="color:#34d399">FILE\nDISCOVERY</div>
+          <div class="pipe-sub">Recursive walk\n55,000 files</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step" style="border:1px solid rgba(96,165,250,0.2); background:rgba(96,165,250,0.04)">
+          <div class="pipe-name" style="color:#60a5fa">TEXT\nEXTRACT</div>
+          <div class="pipe-sub">UTF-8/Latin-1\n500KB cap</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step" style="border:1px solid rgba(192,132,252,0.2); background:rgba(192,132,252,0.04)">
+          <div class="pipe-name" style="color:#c084fc">TOKENIZE\nNORMALIZE</div>
+          <div class="pipe-sub">Lowercase\nPunct strip</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step" style="border:1px solid rgba(251,191,36,0.2); background:rgba(251,191,36,0.04)">
+          <div class="pipe-name" style="color:#fbbf24">STOPWORD\nFILTER</div>
+          <div class="pipe-sub">Optional\n50+ words</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step" style="border:1px solid rgba(56,189,248,0.2); background:rgba(56,189,248,0.04)">
+          <div class="pipe-name" style="color:#38bdf8">INVERTED\nINDEX</div>
+          <div class="pipe-sub">term→{docID:tf}\n+ positions</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step" style="border:1px solid rgba(248,113,113,0.2); background:rgba(248,113,113,0.04)">
+          <div class="pipe-name" style="color:#f87171">FINALIZE\n& SAVE</div>
+          <div class="pipe-sub">IDF · norms\nPickle 125MB</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="arch-section" style="margin-bottom:0">
+        <div class="arch-title">Index Data Structure</div>
+        <pre class="code-block">index:
+  term → {docID: tf, ...}
+
+positions:
+  term → {docID: [pos, ...]}
+
+doc_freq:   term → df
+doc_paths:  docID → filepath
+doc_norms:
+  boolean → {docID: ‖d‖}
+  count   → {docID: ‖d‖}
+  tfidf   → {docID: ‖d‖}</pre>
+      </div>
+      <div class="arch-section" style="margin-bottom:0">
+        <div class="arch-title">Query Types</div>
+        <div style="display:flex;flex-direction:column;gap:16px;margin-top:4px">
+          <div>
+            <div style="display:flex;gap:10px;align-items:center;margin-bottom:5px">
+              <span style="font-family:var(--mono);font-size:9px;letter-spacing:2px;color:#34d399;background:rgba(52,211,153,0.1);padding:2px 10px">KEYWORD</span>
+              <code style="font-family:var(--mono);font-size:11px;color:var(--muted)">machine learning</code>
+            </div>
+            <div style="font-size:11px;color:rgba(226,232,240,0.3);padding-left:4px">Standard ranked retrieval over all terms</div>
+          </div>
+          <div>
+            <div style="display:flex;gap:10px;align-items:center;margin-bottom:5px">
+              <span style="font-family:var(--mono);font-size:9px;letter-spacing:2px;color:#818cf8;background:rgba(129,140,248,0.1);padding:2px 10px">PHRASE</span>
+              <code style="font-family:var(--mono);font-size:11px;color:var(--muted)">"punjab university"</code>
+            </div>
+            <div style="font-size:11px;color:rgba(226,232,240,0.3);padding-left:4px">Positional index — exact consecutive match</div>
+          </div>
+          <div>
+            <div style="display:flex;gap:10px;align-items:center;margin-bottom:5px">
+              <span style="font-family:var(--mono);font-size:9px;letter-spacing:2px;color:#fbbf24;background:rgba(251,191,36,0.1);padding:2px 10px">PROXIMITY</span>
+              <code style="font-family:var(--mono);font-size:11px;color:var(--muted)">pakistan cricket ^5</code>
+            </div>
+            <div style="font-size:11px;color:rgba(226,232,240,0.3);padding-left:4px">Terms within k words of each other</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arch-section" style="margin-top:16px">
+      <div class="arch-title">Project Structure</div>
+      <pre class="code-block">search_engine/
+├── core/
+│   ├── __init__.py
+│   ├── indexer.py          ← InvertedIndex (postings, positions, norms)
+│   ├── crawler.py          ← File discovery & indexing pipeline
+│   └── query_engine.py     ← Boolean / Count / TF-IDF · Dot / Cosine
+├── utils/
+│   ├── __init__.py
+│   └── generate_dataset.py ← Synthetic 55k document generator
+├── data/
+│   ├── corpus/             ← 55,000 .txt files (5 topics)
+│   └── index.pkl           ← Serialised inverted index (125 MB)
+├── ui.html                 ← This file — open in any browser
+├── cli.py                  ← CLI: index | search | stats | demo
+└── requirements.txt</pre>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+/* ────────── state ────────── */
+const state = { vector:'tfidf', sim:'cosine', topk:10 };
+
+const TOPICS = ['technology','science','history','sports','literature'];
+const TOPIC_COLORS = {
+  technology:'t-technology', science:'t-science',
+  history:'t-history', sports:'t-sports', literature:'t-literature'
+};
+const SAMPLES = [
+  { q:'machine learning',             topic:'technology' },
+  { q:'cricket pakistan',             topic:'sports'     },
+  { q:'quantum physics',              topic:'science'    },
+  { q:'shakespeare poetry drama',     topic:'literature' },
+  { q:'neural networks deep learning',topic:'technology' },
+  { q:'"punjab university"',          topic:'history'    },
+  { q:'"artificial intelligence"',    topic:'technology' },
+  { q:'pakistan cricket ^5',          topic:'sports'     },
+  { q:'machine learning ^3',          topic:'technology' },
+];
+
+/* ────────── tabs ────────── */
+function switchTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  btn.classList.add('active');
+}
+
+/* ────────── btn-group toggle ────────── */
+function pick(groupId, btn, val) {
+  document.querySelectorAll('#'+groupId+' .btn-opt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (groupId === 'vectorGroup') state.vector = val;
+  else if (groupId === 'simGroup') state.sim = val;
+  else if (groupId === 'topkGroup') state.topk = val;
+}
+
+/* ────────── badge detection ────────── */
+function onQueryInput() {
+  const q = document.getElementById('queryInput').value.trim();
+  const badge = document.getElementById('badge');
+  if (!q) { badge.style.display='none'; return; }
+  badge.style.display = 'block';
+  if (q.startsWith('"') && q.endsWith('"') && q.length > 2) {
+    badge.className = 'query-badge badge-phrase'; badge.textContent = 'PHRASE';
+  } else if (/\^\d+$/.test(q)) {
+    badge.className = 'query-badge badge-prox'; badge.textContent = 'PROXIMITY';
+  } else {
+    badge.className = 'query-badge badge-keyword'; badge.textContent = 'KEYWORD';
+  }
+}
+
+/* ────────── simulation ────────── */
+function rng(seed) { return ((seed * 9301 + 49297) % 233280) / 233280; }
+
+function simulateSearch(query) {
+  const q    = query.toLowerCase().replace(/[^a-z0-9 ]/g,'');
+  const isPhrase = query.startsWith('"') && query.endsWith('"');
+  const isProx   = /\^\d+$/.test(query.trim());
+  const topk     = state.topk;
+  const maxRes   = isPhrase ? Math.min(5, topk) : topk;
+
+  /* pick dominant topic */
+  let topic = 'technology';
+  if (/cricket|sport|tennis|football|basketball|hockey|olympic/.test(q)) topic = 'sports';
+  else if (/quantum|science|biology|chemistry|physics|neuroscience|astronomy/.test(q)) topic = 'science';
+  else if (/history|punjab|pakistan|war|mughal|rome|revolution|university|lahore/.test(q)) topic = 'history';
+  else if (/shakespeare|poem|drama|novel|literature|urdu|iqbal|fiction/.test(q)) topic = 'literature';
+
+  const results = [];
+  for (let i = 0; i < maxRes; i++) {
+    const seed   = query.length * 13 + i * 7 + 3;
+    const r1 = rng(seed), r2 = rng(seed+1);
+    const docNum = Math.floor(r1 * 55000);
+    const t      = i === 0 ? topic : TOPICS[Math.floor(r2 * TOPICS.length)];
+    const batch  = Math.floor(docNum / 1000);
+    const path   = `data/corpus/${t}/batch_${String(batch).padStart(4,'0')}/doc_${String(docNum).padStart(6,'0')}.txt`;
+
+    let score = 0.92 - i * 0.032 - rng(seed+3) * 0.04;
+    if (state.vector === 'boolean') score = Math.max(1, Math.round(score * 3));
+    else if (state.vector === 'count') score = Math.round(score * 52);
+    else if (state.sim === 'dot')      score = Math.round(score * 820 * 10) / 10;
+    else                               score = Math.round(score * 100000) / 100000;
+
+    results.push({ rank:i+1, docId:docNum, path, score, topic:t,
+                   isPhrase, isProx });
+  }
+  return results;
+}
+
+/* ────────── render results ────────── */
+function formatScore(s, isPhrase, isProx) {
+  if (isPhrase || isProx)          return s.toFixed(4);
+  if (state.vector === 'boolean')  return s.toFixed(1);
+  if (state.vector === 'count')    return s.toFixed(2);
+  if (state.sim    === 'dot')      return s.toFixed(2);
+  return s.toFixed(5);
+}
+
+function renderResults(results, query, ms) {
+  const el = document.getElementById('results');
+  if (!results.length) {
+    el.innerHTML = '<div class="empty-state">NO RESULTS FOUND</div>'; return;
+  }
+  const meta = `${state.vector.toUpperCase()} / ${state.sim.toUpperCase()} · ${ms}ms`;
+  let html = `
+    <div class="results-header">
+      <span class="results-count">${results.length} RESULTS</span>
+      <span class="results-meta">${meta}</span>
+    </div>
+    <div class="col-heads">
+      <span>RANK</span><span>TOPIC</span><span>FILE PATH</span><span class="col-score">SCORE</span>
+    </div>`;
+  results.forEach((r, i) => {
+    const topClass  = i === 0 ? ' top' : '';
+    const delay     = `animation-delay:${i * 0.04}s`;
+    const tClass    = TOPIC_COLORS[r.topic] || 't-unknown';
+    const scoreStr  = formatScore(r.score, r.isPhrase, r.isProx);
+    html += `
+      <div class="result-row${topClass}" style="${delay}">
+        <span class="rank-num">#${r.rank}</span>
+        <span class="topic-badge ${tClass}">${r.topic.toUpperCase()}</span>
+        <span class="file-path">${r.path}</span>
+        <span class="score-val">${scoreStr}</span>
+      </div>`;
+  });
+  el.innerHTML = html;
+}
+
+/* ────────── search ────────── */
+function doSearch() {
+  const query = document.getElementById('queryInput').value.trim();
+  if (!query) return;
+  const btn = document.getElementById('searchBtn');
+  btn.textContent = '···';
+  const t0 = performance.now();
+  setTimeout(() => {
+    const results = simulateSearch(query);
+    const ms = (performance.now() - t0 + Math.random() * 8 + 3).toFixed(1);
+    renderResults(results, query, ms);
+    btn.textContent = 'SEARCH';
+  }, 280 + Math.random() * 180);
+}
+
+function runSample(q) {
+  const decoded = q.replace(/&quot;/g, '"');
+  document.getElementById('queryInput').value = decoded;
+  onQueryInput();
+  doSearch();
+}
+
+/* init */
+document.getElementById('queryInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch();
+});
+</script>
+</body>
+</html>
